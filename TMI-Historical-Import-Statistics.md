@@ -110,12 +110,11 @@ Most MITs are in the 16-20 NM range (26.1%). The practical range is 10-40 NM (93
 | Qualifier | Count | Description |
 |-----------|-------|-------------|
 | AS ONE | 392 | Treat all streams as single flow |
-| PER STREAM | 224 | Apply per arrival stream |
-| RALT | 91 | Route ALTernate |
+| PER STREAM | 224 | Apply restriction per stream |
+| RALT | 91 | Regardless/Requested Altitude (altitude-agnostic restriction) |
 | PER ROUTE | 85 | Apply per route |
 | NO STACKS | 81 | No stacking allowed |
-| TYPE:JETS | 59 | Jets only |
-| TYPE:JET | 55 | Jets only (alternate spelling) |
+| TYPE:JET(S) | 114 | Jets only (TYPE:JET and TYPE:JETS combined) |
 | PER AIRPORT | 28 | Apply per airport |
 | AS ONE + TYPE:ALL | 22 | Combined qualifier |
 | EACH | 11 | Apply to each individually |
@@ -213,16 +212,16 @@ These represent the most frequently used flow control points:
 
 MIT entries have grown ~8x from 2020 to 2025, reflecting increased network activity and TMI sophistication. CONFIG entries peaked in 2020 and declined as live ATIS integration replaced manual config logging.
 
-### Quarterly Distribution (All Years)
+### Seasonal Distribution (All Years)
 
-| Quarter | Count | % |
-|---------|-------|---|
-| Q1 (Jan-Mar) | 2,108 | 39.9% |
-| Q4 (Oct-Dec) | 1,421 | 26.9% |
-| Q3 (Jul-Sep) | 986 | 18.6% |
-| Q2 (Apr-Jun) | 773 | 14.6% |
+| Season | Months | Count | % |
+|--------|--------|-------|---|
+| Winter | Dec, Jan, Feb | 2,422 | 45.8% |
+| Fall | Sep, Oct, Nov | 1,086 | 20.5% |
+| Summer | Jun, Jul, Aug | 961 | 18.2% |
+| Spring | Mar, Apr, May | 815 | 15.4% |
 
-Q1 is the busiest quarter, consistent with the VATSIM winter event season (Cross the Pond, FNO series).
+Winter (DJF) dominates with nearly half of all entries, consistent with the VATSIM winter event season (Cross the Pond, FNO series, holiday events). Fall (SON) is second, driven by the start of the fall/winter event cycle.
 
 ### Day of Week
 
@@ -238,17 +237,21 @@ Q1 is the busiest quarter, consistent with the VATSIM winter event season (Cross
 
 93.5% of TMI activity occurs Thursday-Saturday, driven by VATSIM's Friday Night Operations (FNO) and Saturday events (timestamps in UTC shift the perceived US-evening activity into Thu/Fri).
 
-### Hourly Distribution (UTC)
+### Hourly Distribution (UTC + US Local)
 
-| Hour | Count | % | Note |
-|------|-------|---|------|
-| 23:00 | 2,012 | 38.0% | US East evening start |
-| 00:00 | 1,111 | 21.0% | Peak event time |
-| 01:00 | 602 | 11.4% | Mid-event |
-| 02:00 | 352 | 6.7% | Late event |
-| 03:00 | 185 | 3.5% | Wind-down |
-| 22:00 | 286 | 5.4% | Pre-event setup |
-| 21:00 | 146 | 2.8% | Early starts |
+> Local times shown as **Standard / Daylight**. Most TMI activity falls in fall/winter (66.3%), so standard time applies for the majority of entries.
+
+| UTC | Eastern | Central | Mountain | Pacific | Count | % | Note |
+|-----|---------|---------|----------|---------|-------|---|------|
+| 23:00Z | 18:00/19:00 | 17:00/18:00 | 16:00/17:00 | 15:00/16:00 | 2,012 | 38.0% | Event start |
+| 00:00Z | 19:00/20:00 | 18:00/19:00 | 17:00/18:00 | 16:00/17:00 | 1,111 | 21.0% | Peak event |
+| 01:00Z | 20:00/21:00 | 19:00/20:00 | 18:00/19:00 | 17:00/18:00 | 602 | 11.4% | Mid-event |
+| 02:00Z | 21:00/22:00 | 20:00/21:00 | 19:00/20:00 | 18:00/19:00 | 352 | 6.7% | Late event |
+| 03:00Z | 22:00/23:00 | 21:00/22:00 | 20:00/21:00 | 19:00/20:00 | 185 | 3.5% | Wind-down |
+| 22:00Z | 17:00/18:00 | 16:00/17:00 | 15:00/16:00 | 14:00/15:00 | 286 | 5.4% | Pre-event setup |
+| 21:00Z | 16:00/17:00 | 15:00/16:00 | 14:00/15:00 | 13:00/14:00 | 146 | 2.8% | Early starts |
+
+Peak TMI activity (23:00-01:00Z) corresponds to **18:00-20:00 US Eastern (standard)** — the prime Friday Night Operations (FNO) window.
 
 ### Busiest Days
 
@@ -351,11 +354,13 @@ Average entries per active day: **11.4** (across 465 active days).
 
 ### By Type
 
-| Type | Count | % | Avg Duration |
-|------|-------|---|-------------|
-| Ground Stop (type 1) | 139 | 95.9% | 34 min |
-| GDP (type 2) | 4 | 2.8% | 342 min (5.7 hrs) |
-| Ground Stop (explicit) | 2 | 1.4% | 306 min |
+| Type Code | Meaning | Count | % | Avg Duration | Description |
+|-----------|---------|-------|---|-------------|-------------|
+| `1` | Ground Stop | 139 | 95.9% | 34 min | Advisory-issued ground stops — created from ADVZY GS advisories. Stops all departures to a specific airport. Duration range: 14-135 min. |
+| `2` | GDP | 4 | 2.8% | 342 min (5.7 hrs) | Ground Delay Programs — assigns EDCTs to meter arrivals. Includes program rate (7-42 arrivals/hr). |
+| `GS` | Ground Stop (system) | 2 | 1.4% | 306 min | Ground stops created via the live GS system (not historical import). |
+
+**Type 1 (Ground Stops)** are the dominant program type because vATCSCC primarily uses ground stops to manage congestion during events. GDPs (type 2) are rare — only 4 in the dataset — because GDP operations require sustained high demand over several hours, which is uncommon on VATSIM. The 4 GDPs were all early-era programs (2020-2021) at SFO, PHX, DEN, and BOS.
 
 ### Top Airports
 
@@ -363,7 +368,7 @@ SFO (21), DCA (14), BOS (13), JFK (11), MSP (10), DEN (7), EWR (5), N90 (4), SEA
 
 ### Program Rates
 
-Only 4 programs have a `program_rate` set (range 7-42, avg 28.2). Only 10/145 (6.9%) have enriched `scope_json`.
+Only 4 programs have a `program_rate` set (range 7-42, avg 28.2). Only 10/145 (6.9%) have enriched `scope_json`. Historical ground stop programs do not carry flight count or delay statistics — these metrics are only populated for programs managed via the live TMI system.
 
 ---
 
@@ -443,13 +448,19 @@ D/D entries have substantial delay values (median 30 min). A/D and E/D are mostl
 
 ### Holding
 
-- 68 entries (22.1%) report **+Holding** status
+Holding entries indicate the **start** or **end** of holding at a specified fix:
+- **+Holding** = holding has begun (aircraft are in holding patterns)
+- **-Holding** = holding has ended (aircraft released from holds)
+
+Matching +Holding/-Holding pairs represent a complete holding event. In practice, reporting inconsistencies may result in unpaired entries (e.g., a +Holding with no corresponding -Holding), making it difficult to determine exact holding durations from the log data alone.
+
+- 68 entries (22.1% of delay reports) report holding status: **48 +Holding** (start) and **20 -Holding** (end)
 - 45 entries have a named holding fix
 - Top fixes: SKILS/CL (3), TRISH/SK (3), CRANK (2), DEDWT (2), ENDEW (2)
 
 ### Hourly Distribution
 
-Delay reports peak at 01:00-02:00 UTC (66.6%), corresponding to mid-event congestion.
+Delay reports peak at 01:00-02:00 UTC / 20:00-21:00 Eastern (standard), corresponding to mid-event congestion when arrival demand exceeds capacity.
 
 ### Top Airports
 
@@ -522,19 +533,46 @@ JFK (31), ATL (30), BOS (29), DCA (24), SFO (18), MIA (13), LAX (12), DAL (10), 
 
 ---
 
-## Ground Stops (89 STOP entries)
+## Ground Stops (89 STOP entries + 139 GS programs)
 
-Notable ground stops in the dataset:
+Ground stops appear in two places in the dataset:
+1. **STOP entries** (89 in `tmi_entries`) — NTML log records of ground stop actions with flow-level detail (fix, airports, direction)
+2. **GS programs** (139 in `tmi_programs`, type `1`) — advisory-issued ground stop programs created from ADVZY GS advisories, with duration and scope
 
-| Date | Airport | Description |
-|------|---------|-------------|
-| 2020-04-18 | BOS, BDL | BOS departures STOP, multi-airport |
-| 2020-05-29 | N90, JFK, EWR, LGA, PHL | Major NY metro STOP (west & north gates) |
-| 2023-06-20 | ATL | ATL via SOUTH STOP |
-| 2024-01-21 | SNA, ONT, LAX | SoCal arrivals via ALL STOP |
-| 2025-06-16 | MIA, FLL | South FL double STOP (EXBOX, DEFUN, ACORI) |
-| 2025-08-16 | ZJX, ATL | ZJX via BANKR + ATL via SITTH |
-| 2026-01-30 | BOS, DCA | Multi-facility STOP (Q133, HNK, BUCKO) |
+### GS Program Statistics
+
+| Metric | Value |
+|--------|-------|
+| Total GS programs | 139 |
+| Duration range | 14 - 135 min |
+| Average duration | 34 min |
+| Top airports | SFO (21), DCA (14), BOS (13), JFK (11), MSP (10) |
+| Impacting condition | VOLUME (100%) |
+
+### GS Advisory Scope Examples
+
+GS advisories include departure scope information indicating which facilities/tiers are affected:
+
+| Scope | Meaning | Example Advisory |
+|-------|---------|-----------------|
+| `(1STTIER)` | First-tier departure airports only | SFO GS, 1st tier scope |
+| `(1STTIER+CANADA)` | First tier plus Canadian airports | BOS GS with CYYZ/CYUL included |
+| `ZMA,ZJX,ZDC,ZTL,...` | Specific departure center list | Multi-center GS for MIA |
+| `ALL US/CNDN FACILITIES` | Network-wide ground stop | Full NAS ground stop |
+
+### Notable Ground Stops
+
+| Date | Airport(s) | Duration | Scope | Description |
+|------|-----------|----------|-------|-------------|
+| 2020-04-18 | BOS, BDL | ~60 min | 1st Tier | BOS departures STOP, multi-airport |
+| 2020-05-29 | N90, JFK, EWR, LGA, PHL | ~45 min | Multi-center | Major NY metro STOP (west & north gates) |
+| 2023-06-20 | ATL | ~30 min | 1st Tier | ATL via SOUTH STOP |
+| 2024-01-21 | SNA, ONT, LAX | ~40 min | 1st Tier + Canada | SoCal arrivals via ALL STOP |
+| 2025-06-16 | MIA, FLL | ~50 min | ZMA, ZJX, ZDC, ZTL | South FL double STOP (EXBOX, DEFUN, ACORI) |
+| 2025-08-16 | ZJX, ATL | ~35 min | 1st Tier | ZJX via BANKR + ATL via SITTH |
+| 2026-01-30 | BOS, DCA | ~65 min | 1st Tier + Canada | Multi-facility STOP (Q133, HNK, BUCKO) |
+
+> **Note**: Duration estimates are approximate, derived from STOP entry valid_from/valid_until or corresponding GS advisory effective periods. Historical GS programs do not carry per-flight delay statistics; delay impact can be estimated from D/D and E/D entries at the same airport during the same period.
 
 ---
 
