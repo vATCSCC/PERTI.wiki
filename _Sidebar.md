@@ -1,6 +1,7 @@
 ### Navigation
 
 **[[Home]]**
+**[[Navigation Helper]]** (NEW)
 
 ---
 
@@ -18,20 +19,35 @@
 
 ---
 
+**Algorithms & Processing**
+- [[Algorithms Overview]]
+- [[Algorithm ETA Calculation|Algorithm-ETA-Calculation]]
+- [[Algorithm Trajectory Tiering|Algorithm-Trajectory-Tiering]]
+- [[Algorithm Zone Detection|Algorithm-Zone-Detection]]
+- [[Algorithm Route Parsing|Algorithm-Route-Parsing]]
+- [[Algorithm Data Refresh|Algorithm-Data-Refresh]]
+
+---
+
 **API**
 - [[API Reference]]
 - [[ADL API]]
 - [[TMI API]]
+- [[GIS API]]
 - [[JATOC API]]
+- [[Simulator API]]
+- [[NOD Discord API]]
 
 ---
 
 **Features**
 - [[GDT Ground Delay Tool]]
 - [[Route Plotter]]
+- [[Playbook]]
 - [[JATOC]]
 - [[NOD Dashboard]]
 - [[Splits]]
+- [[ATFM Training Simulator]]
 
 ---
 
@@ -44,6 +60,7 @@
 
 **Operations**
 - [[Daemons and Scripts]]
+- [[AIRAC Update|AIRAC-Update]]
 - [[Maintenance]]
 - [[Troubleshooting]]
 
@@ -56,13 +73,9 @@
 
 ---
 
-**Data & Analytics**
-- [[TMI Historical Import Statistics]]
-
----
-
 **Reference**
 - [[Acronyms]]
 - [[FAQ]]
+- [[FMDS Comparison]]
 - [[Changelog]]
 - [[Security Policy|SECURITY]]

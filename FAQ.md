@@ -86,6 +86,10 @@ Ground Stops use tiers to define affected traffic:
 - **Tier 2**: Extended scope
 - **Tier 3**: All flights to the destination
 
+### What is Adaptive Compression?
+
+Adaptive Compression (ADPT) automatically moves flights up to fill slots that would otherwise be wasted (e.g., when a flight cancels or substitutes). It helps maximize efficiency during GDPs and AFPs.
+
 ---
 
 ## JATOC (Incident Monitor)
@@ -115,10 +119,27 @@ Viewing is public. Creating and updating incidents requires DCC role authorizati
 
 ### What does NOD display?
 
-- Active Traffic Management Initiatives (Ground Stops, GDPs, Reroutes)
+- Active Traffic Management Initiatives with rich data cards:
+  - **GS cards**: countdown timer, flights held, prob extension, origin centers
+  - **GDP cards**: controlled/exempt counts, avg/max delay, compliance bar, GDT link
+  - **Reroute cards**: assigned/compliant counts, compliance bar
+  - **MIT/AFP**: restriction details and fix coordinates
+  - **Delay Reports**: severity coloring and trend indicators
+- Map TMI status layer: airport rings by severity, delay glow circles, MIT fix markers
+- Facility flow configurations with FEA demand integration
 - DCC Advisories
 - Current operations status
 - Weather impacts
+
+### What are Facility Flows? (NEW v18)
+
+Facility Flow Configurations define traffic flow patterns for ATC facilities. Each config contains:
+- **Elements**: Fixes, procedures, routes, and gates that define a flow pattern
+- **Visual controls**: Color, line weight, visibility toggles per element
+- **FEA Integration**: Elements can be linked to Flow Evaluation Areas for demand monitoring
+- **Map layers**: 8 layer types including boundaries, procedure/route lines, fix markers
+
+Flows are managed in the Flows tab of the NOD sidebar, with per-facility and per-config selectors.
 
 ### How often is NOD updated?
 
@@ -145,6 +166,93 @@ The weather radar displays NEXRAD/MRMS data from the Iowa Environmental Mesonet.
 
 ---
 
+## Traffic Management Review (TMR) - NEW v18
+
+### What is a TMR Report?
+
+A Traffic Management Review (TMR) report is a structured post-event analysis following the NTMO Guide format. It includes sections for:
+- **Triggers** - What initiated the review
+- **Overview** - Event summary
+- **Airport Conditions** - Configuration, rates, weather
+- **Weather** - Weather impacts and forecasts
+- **TMIs** - Traffic management initiatives applied (with historical TMI lookup and bulk NTML paste parser)
+- **Equipment** - System/equipment issues
+- **Personnel** - Staffing considerations
+- **Findings** - Conclusions and recommendations
+
+### How do I create a TMR Report?
+
+Navigate to the Review page and select "Create TMR Report" for an existing plan. The report auto-saves as you work, and can be exported in Discord format for sharing.
+
+### What is the embedded demand chart?
+
+TMR reports include per-airport demand charts (DemandChartCore) that visualize arrival/departure demand during the event period.
+
+---
+
+## Internationalization (i18n) - NEW v18
+
+### Is PERTI available in other languages?
+
+PERTI has a full i18n infrastructure with 450+ translation keys. Supported locales: `en-US` (full), `fr-CA` (near-complete), `en-CA` (overlay), `en-EU` (overlay). Overlay locales inherit from `en-US` and only override specific keys (e.g., terminology differences).
+
+### How does locale detection work?
+
+1. URL parameter (`?locale=en-US`)
+2. localStorage (`PERTI_LOCALE`)
+3. Browser language (`navigator.language`)
+4. Fallback: `en-US`
+
+---
+
+## Playbook - NEW v18
+
+### What is the Playbook?
+
+The Playbook is a pre-coordinated route play catalog for traffic management. It stores collections of routes organized by scenario (weather, volume, construction) that can be quickly activated during events.
+
+### Where do plays come from?
+
+Plays originate from four sources:
+- **FAA** — Imported from national playbook data
+- **DCC** — Custom plays authored by the Command Center
+- **ECFMP** — EUROCONTROL-style flow measures from European divisions
+- **CANOC** — Canadian Network Operations Centre plays
+
+### Can I share a play?
+
+Yes. Use shareable links: `https://perti.vatcscc.org/playbook.php?play=PLAY_NAME`. When loaded, the page auto-selects and displays the referenced play.
+
+### How do I add routes in bulk?
+
+Use the **Bulk Paste** feature in the edit modal. Paste ECFMP or CANOC format route text, and the parser automatically structures the routes and detects the source format.
+
+See [[Playbook]] for full documentation.
+
+---
+
+## Splits & Sectors - NEW v18
+
+### What are splits?
+
+Splits define how an ARTCC's airspace is divided into sectors. Each configuration assigns positions to sector areas and can be activated for events or scheduled to auto-activate at specific times.
+
+### What is strata filtering?
+
+Strata filtering lets you view sectors by altitude stratum: **low** (surface to FL230), **high** (FL230 to FL370), or **superhigh** (FL370+). This is controlled via checkboxes on the splits map.
+
+### Which facilities are supported?
+
+23 US ARTCCs and 7 Canadian FIRs (CZYZ, CZWG, CZEG, CZUL, CZVR, CZQM, CZQX) with 1,379 total sector boundaries. Additional international FIRs (Mexico, Caribbean) are supported but may have limited sector data.
+
+### Can splits be scheduled?
+
+Yes. Scheduled splits have start/end times (UTC) and are automatically activated/deactivated by the `scheduler_daemon.php`.
+
+See [[Splits]] for full documentation.
+
+---
+
 ## Technical Questions
 
 ### What browsers are supported?
@@ -167,7 +275,12 @@ Yes. See [[API Reference]] for available endpoints. Most endpoints require authe
 
 ### Where is PERTI hosted?
 
-PERTI runs on Microsoft Azure App Service with databases on Azure SQL and Azure Database for MySQL.
+PERTI runs on Microsoft Azure App Service (P1v2) with 7 databases across 3 engines:
+- **Azure SQL** (vatsim.database.windows.net): VATSIM_ADL (Hyperscale Serverless), VATSIM_TMI, SWIM_API, VATSIM_REF, VATSIM_STATS
+- **MySQL** (vatcscc-perti.mysql.database.azure.com): perti_site (General Purpose D2ds_v4)
+- **PostgreSQL/PostGIS** (vatcscc-gis.postgres.database.azure.com): vatcscc_gis (Burstable B2s)
+
+Total infrastructure cost is approximately $3,500/month. See the [transparency page](https://perti.vatcscc.org/transparency.php) for details.
 
 ---
 
@@ -248,20 +361,30 @@ PERTI is maintained by the vATCSCC development team. For operational questions, 
 
 ## Glossary
 
+This is a quick reference. For comprehensive acronym definitions, see [[Acronyms]].
+
 | Term | Definition |
 |------|------------|
-| **AAR** | Airport Acceptance Rate - arrivals per hour |
-| **ADL** | Aeronautical Data Link - flight data system |
-| **ADR** | Airport Departure Rate - departures per hour |
+| **AAR** | Airport Arrival Rate - maximum arrivals per hour |
+| **ADL** | Aggregate Demand List - flight data feed from TFMS containing schedules and NAS information |
+| **ADR** | Airport Departure Rate - maximum departures per hour |
+| **AFP** | Airspace Flow Program - controls departure times for flights to an FCA |
+| **ARTA/ARTD** | Actual Runway Time of Arrival/Departure (formerly AGTA/AGTD) |
 | **ARTCC** | Air Route Traffic Control Center |
+| **CTA/CTD** | Controlled Time of Arrival/Departure |
 | **DCC** | Command Center |
 | **EDCT** | Expect Departure Clearance Time |
+| **ETA/ETD** | Estimated Time of Arrival/Departure |
+| **FCA** | Flow Constrained Area - airspace element used with AFPs |
+| **FSM** | Flight Schedule Monitor |
 | **GDP** | Ground Delay Program |
 | **GS** | Ground Stop |
 | **JATOC** | Joint Air Traffic Operations Command |
 | **NOD** | NAS Operations Dashboard |
 | **OOOI** | Out-Off-On-In (flight phase tracking) |
+| **ORTA/ORTD** | Original Runway Time of Arrival/Departure (formerly OGTA/OGTD) |
 | **SUA** | Special Use Airspace |
+| **TFMS** | Traffic Flow Management System |
 | **TFR** | Temporary Flight Restriction |
 | **TMI** | Traffic Management Initiative |
 | **TMU** | Traffic Management Unit |
@@ -272,5 +395,6 @@ PERTI is maintained by the vATCSCC development team. For operational questions, 
 ## See Also
 
 - [[Getting Started]] - Setup guide
+- [[Acronyms]] - Complete acronym reference
 - [[API Reference]] - API documentation
 - [[Troubleshooting]] - Detailed troubleshooting guide

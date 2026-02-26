@@ -4,6 +4,22 @@ The Ground Delay Tool (GDT) provides FSM-style traffic flow management capabilit
 
 ---
 
+## Database
+
+GDT uses the dedicated `VATSIM_TMI` database (Azure SQL) with unified program management:
+
+| Table | Purpose |
+|-------|---------|
+| `tmi_programs` | Program registry (GS, GDP-DAS, GDP-GAAP, GDP-UDP, AFP) |
+| `tmi_slots` | FSM-format arrival slots (KJFK.091530A) |
+| `tmi_flight_control` | Per-flight EDCTs, CTAs, exemptions |
+| `tmi_events` | Audit log for all TMI operations |
+| `tmi_popup_queue` | Pop-up flight detection queue |
+
+**API:** `/api/gdt/` endpoints - see [[TMI API]] for details.
+
+---
+
 ## Overview
 
 GDT enables Traffic Management personnel to:
@@ -207,10 +223,13 @@ Pop-ups are flagged for review and can be:
 
 | Tool | Integration |
 |------|-------------|
-| **NOD** | Active TMIs displayed automatically |
+| **NOD** | Active TMIs displayed as rich cards with demand charts |
 | **Route Plotter** | Affected flights highlighted |
 | **JATOC** | Related incidents linked |
-| **Discord** | Automatic notifications |
+| **Discord** | Multi-organization notifications via `process_discord_queue.php` |
+| **TMI Publish** | NTML advisory generation and Discord posting |
+| **TMI Compliance** | Post-event compliance analysis with flow cones |
+| **TMR** | Post-event Traffic Management Review reports |
 
 ---
 
