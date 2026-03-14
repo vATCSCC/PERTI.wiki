@@ -1,8 +1,11 @@
 # Database Schema
 
-> **Last updated:** February 10, 2026 (v18)
+> **Last updated:** March 14, 2026 (v19)
+> **System Mode:** HIBERNATED (SWIM exempt since March 13, 2026)
 
 PERTI uses multiple databases across three engines: MySQL for application data, Azure SQL for flight/ADL and TMI data, and PostgreSQL/PostGIS for spatial queries.
+
+> **Note:** During hibernation, VATSIM_ADL is downscaled to Serverless min 1/max 4 vCores (~$30-50/mo), MySQL to B1ms (~$7/mo), and PostgreSQL to B1ms (~$7/mo). Total cost reduced from ~$3,500/mo to ~$150-170/mo. A backfill pipeline is processing accumulated data through offline stages (Phase 3/6 in progress as of March 11, 2026).
 
 ---
 
@@ -10,12 +13,12 @@ PERTI uses multiple databases across three engines: MySQL for application data, 
 
 ### Core Tables
 
-| Table | Purpose |
-|-------|---------|
-| `users` | User preferences and settings |
-| `plans` | Planning worksheets |
-| `schedules` | Staff scheduling |
-| `comments` | Plan review comments |
+| Table | Purpose | Records |
+|-------|---------|---------|
+| `users` | User preferences and settings | 25 |
+| `plans` | Planning worksheets | 239 |
+| `schedules` | Staff scheduling | -- |
+| `comments` | Plan review comments | -- |
 
 ### TMI Tables
 
@@ -120,13 +123,16 @@ PERTI uses multiple databases across three engines: MySQL for application data, 
 
 ### Flight Tables
 
-| Table | Purpose |
-|-------|---------|
-| `adl_flights` | Current flight state |
-| `adl_flights_history` | Historical snapshots |
-| `adl_trajectories` | Position history |
-| `adl_parse_queue` | Routes awaiting parsing |
-| `adl_parsed_routes` | Expanded route waypoints |
+| Table | Purpose | Records |
+|-------|---------|---------|
+| `adl_flights` | Current flight state (legacy) | -- |
+| `adl_flight_core` | Core flight record (normalized) | 1,625,115 |
+| `adl_flight_plan` | Flight plan data (normalized) | 1,620,920 |
+| `adl_flight_waypoints` | Parsed route waypoints | 9,295,153 |
+| `adl_flight_planned_crossings` | Boundary crossing predictions | 20,548,518 |
+| `adl_flight_trajectory` | Position history | 1,048,016 |
+| `adl_parse_queue` | Routes awaiting parsing | -- |
+| `adl_boundary` | ARTCC/TRACON boundary polygons | 3,033 |
 
 ### TMI Tables (NTML) - v17
 
@@ -269,14 +275,13 @@ PERTI uses multiple databases across three engines: MySQL for application data, 
 
 ### Reference Tables
 
-| Table | Purpose |
-|-------|---------|
-| `airports` | Airport data |
-| `navaids` | Navigation aids |
-| `waypoints` | Fix/waypoint data |
-| `airways` | Airway definitions |
-| `sids` | Standard Instrument Departures |
-| `stars` | Standard Terminal Arrivals |
+| Table | Purpose | Records |
+|-------|---------|---------|
+| `apts` | Airport data | 27,231 |
+| `nav_fixes` | Navigation fixes/waypoints | 268,998 |
+| `airlines` | Airline reference | 228 |
+| `airways` | Airway definitions | -- |
+| `nav_procedures` | SIDs and STARs | -- |
 
 ### Boundary Tables
 
@@ -444,13 +449,13 @@ Dedicated database for unified TMI (Traffic Management Initiative) operations.
 
 ### TMI Program Tables
 
-| Table | Purpose |
-|-------|---------|
-| `tmi_programs` | Program registry - GS, GDP, AFP (replaces VATSIM_ADL.ntml) |
-| `tmi_slots` | Arrival slot allocation with FSM-format naming |
-| `tmi_flight_control` | Per-flight TMI control assignments (EDCTs, slots) |
-| `tmi_events` | Audit/event history log |
-| `tmi_popup_queue` | Pop-up flight detection queue |
+| Table | Purpose | Records |
+|-------|---------|---------|
+| `tmi_programs` | Program registry - GS, GDP, AFP (replaces VATSIM_ADL.ntml) | 172 (139 GDP, 29 GS, 4 AFP) |
+| `tmi_slots` | Arrival slot allocation with FSM-format naming | -- |
+| `tmi_flight_control` | Per-flight TMI control assignments (EDCTs, slots) | -- |
+| `tmi_events` | Audit/event history log | -- |
+| `tmi_popup_queue` | Pop-up flight detection queue | -- |
 
 #### tmi_programs (Program Registry)
 
@@ -611,12 +616,12 @@ FSM-format slot naming: `ccc[c].ddddddL` (e.g., KJFK.091530A)
 
 ### TMI Advisory & Entry Tables (v18)
 
-| Table | Purpose |
-|-------|---------|
-| `tmi_advisories` | TMI advisory messages (ADVZY, NTML postings) |
-| `tmi_entries` | TMI log entries (MIT, AFP, restrictions) |
-| `tmi_flight_list` | Flight lists for programs (per-program flight roster) |
-| `tmi_public_routes` | Published public route visualizations |
+| Table | Purpose | Records |
+|-------|---------|---------|
+| `tmi_advisories` | TMI advisory messages (ADVZY, NTML postings) | 1,020 |
+| `tmi_entries` | TMI log entries (MIT, AFP, restrictions) | -- |
+| `tmi_flight_list` | Flight lists for programs (per-program flight roster) | -- |
+| `tmi_public_routes` | Published public route visualizations | -- |
 
 #### tmi_advisories
 
@@ -763,10 +768,11 @@ FSM-format slot naming: `ccc[c].ddddddL` (e.g., KJFK.091530A)
 
 ### TMI Reroute Support Tables (v18)
 
-| Table | Purpose |
-|-------|---------|
-| `tmi_reroute_routes` | Reroute route strings per origin/destination pair |
-| `tmi_reroute_drafts` | User-saved reroute drafts |
+| Table | Purpose | Records |
+|-------|---------|---------|
+| `tmi_reroutes` | Reroute definitions with scope/filters | 268 |
+| `tmi_reroute_routes` | Reroute route strings per origin/destination pair | -- |
+| `tmi_reroute_drafts` | User-saved reroute drafts | -- |
 
 #### tmi_reroute_routes
 
@@ -860,17 +866,17 @@ Reference data database for navigation and airspace definitions.
 
 ### Navigation Reference Tables
 
-| Table | Purpose |
-|-------|---------|
-| `nav_fixes` | Navigation fixes/waypoints (VORs, NDBs, RNAV fixes) |
-| `airways` | Airway definitions (J, Q, V, T routes) |
-| `airway_segments` | Airway segment waypoints with sequence |
-| `nav_procedures` | SIDs and STARs |
-| `coded_departure_routes` | CDRs for traffic management |
-| `playbook_routes` | Playbook route definitions |
-| `area_centers` | ARTCC center reference points |
-| `oceanic_fir_bounds` | Oceanic FIR boundaries |
-| `ref_sync_log` | AIRAC update synchronization log |
+| Table | Purpose | Records |
+|-------|---------|---------|
+| `nav_fixes` | Navigation fixes/waypoints (VORs, NDBs, RNAV fixes) | 268,987 |
+| `airways` | Airway definitions (J, Q, V, T routes) | -- |
+| `airway_segments` | Airway segment waypoints with sequence | -- |
+| `nav_procedures` | SIDs and STARs | 10,314 |
+| `coded_departure_routes` | CDRs for traffic management | 41,138 |
+| `playbook_routes` | Playbook route definitions | 55,682 |
+| `area_centers` | ARTCC center reference points | -- |
+| `oceanic_fir_bounds` | Oceanic FIR boundaries | -- |
+| `ref_sync_log` | AIRAC update synchronization log | -- |
 
 #### nav_fixes
 
@@ -918,6 +924,114 @@ Reference data database for navigation and airspace definitions.
 
 ---
 
+## Azure SQL (SWIM_API)
+
+_Expanded significantly in v19 with data isolation mirror tables._
+
+Dedicated database for the public SWIM API. All SWIM endpoints query exclusively from this database — no cross-database access to VATSIM_TMI, VATSIM_ADL, or MySQL.
+
+**Server:** `vatsim.database.windows.net`
+**Tier:** Basic (5 DTU)
+
+### Core Flight Table
+
+| Table | Purpose | Records |
+|-------|---------|---------|
+| `swim_flights` | Denormalized FIXM-aligned flight snapshot (219+ columns) | ~300-500 active |
+| `swim_api_keys` | API key management with tier-based rate limiting | -- |
+| `swim_audit_log` | Request audit trail | -- |
+| `swim_ground_stops` | Ground stop program records | -- |
+
+### TMI Mirror Tables (v19)
+
+Synced from VATSIM_TMI + VATSIM_ADL every 5 minutes by `swim_tmi_sync_daemon.php`.
+
+| Table | Source | Purpose |
+|-------|--------|---------|
+| `swim_ntml` | VATSIM_ADL `ntml` | National Traffic Management Log mirror |
+| `swim_tmi_programs` | VATSIM_TMI `tmi_programs` | TMI program registry mirror |
+| `swim_tmi_entries` | VATSIM_TMI `tmi_entries` | TMI log entries mirror |
+| `swim_tmi_advisories` | VATSIM_TMI `tmi_advisories` | TMI advisory messages mirror |
+| `swim_tmi_reroutes` | VATSIM_TMI `tmi_reroutes` | Reroute definitions mirror |
+| `swim_tmi_reroute_routes` | VATSIM_TMI `tmi_reroute_routes` | Reroute route strings mirror |
+| `swim_tmi_reroute_flights` | VATSIM_TMI `tmi_reroute_flights` | Reroute flight assignments mirror |
+| `swim_tmi_reroute_compliance_log` | VATSIM_TMI `tmi_reroute_compliance_log` | Reroute compliance history mirror |
+| `swim_tmi_public_routes` | VATSIM_TMI `tmi_public_routes` | Published route visualizations mirror |
+| `swim_tmi_flight_control` | VATSIM_TMI `tmi_flight_control` | Per-flight TMI control mirror |
+
+### Flow Mirror Tables (v19)
+
+| Table | Source | Purpose |
+|-------|--------|---------|
+| `swim_tmi_flow_providers` | VATSIM_TMI `tmi_flow_providers` | ECFMP flow providers mirror |
+| `swim_tmi_flow_events` | VATSIM_TMI `tmi_flow_events` | Flow events mirror |
+| `swim_tmi_flow_event_participants` | VATSIM_TMI `tmi_flow_event_participants` | Flow event participants mirror |
+| `swim_tmi_flow_measures` | VATSIM_TMI `tmi_flow_measures` | Flow measures mirror |
+
+### CDM Mirror Tables (v19)
+
+| Table | Source | Purpose |
+|-------|--------|---------|
+| `swim_cdm_messages` | VATSIM_TMI `cdm_messages` | CDM delivery messages mirror |
+| `swim_cdm_pilot_readiness` | VATSIM_TMI `cdm_pilot_readiness` | Pilot readiness state mirror |
+| `swim_cdm_compliance_live` | VATSIM_TMI `cdm_compliance_live` | EDCT compliance tracking mirror |
+| `swim_cdm_airport_status` | VATSIM_TMI `cdm_airport_status` | Airport CDM status mirror |
+
+### Reference Mirror Tables (v19)
+
+Synced daily at 06:00Z by `refdata_sync_daemon.php`.
+
+| Table | Source | Purpose |
+|-------|--------|---------|
+| `swim_airports` | VATSIM_ADL `apts` | Airport data mirror (~37K airports) |
+| `swim_airport_taxi_reference` | VATSIM_ADL `airport_taxi_reference` | Taxi time reference mirror (~3,628 airports) |
+| `swim_airport_taxi_reference_detail` | VATSIM_ADL `airport_taxi_reference_detail` | Taxi detail breakdowns mirror |
+| `swim_coded_departure_routes` | VATSIM_REF `coded_departure_routes` | CDR data mirror (~41K routes) |
+| `swim_playbook_route_throughput` | MySQL `playbook_route_throughput` | CTP throughput data mirror |
+
+### Infrastructure Tables (v19)
+
+| Table | Purpose |
+|-------|---------|
+| `swim_change_feed` | Monotonic event log for multi-consumer replay (seq, entity_type, entity_id, changed_cols, event_utc) |
+| `swim_sync_watermarks` | Consumer progress tracking (consumer_id, last_seq, consumer_type) |
+| `swim_sync_state` | Per-table sync progress (table_name, last_sync_utc, last_row_count, sync_mode, error_count) |
+
+### SWIM Views (v19)
+
+Active-filter views matching source database view logic:
+
+| View | Definition |
+|------|-----------|
+| `vw_swim_active_flights` | Active flights (is_active = 1) |
+| `vw_swim_flights_oooi_compat` | OOOI-compatible flight view |
+| `vw_swim_tmi_controlled` | TMI-controlled flights |
+| `vw_swim_active_entries` | Active TMI entries (status = 'ACTIVE', not expired) |
+| `vw_swim_active_programs` | Active TMI programs (status IN PROPOSED/MODELING/ACTIVE/PAUSED, not archived) |
+| `vw_swim_active_advisories` | Active advisories (not expired) |
+| `vw_swim_active_reroutes` | Active reroutes (status = 2, not expired) |
+| `vw_swim_active_public_routes` | Active public routes (status = 1, not expired) |
+| `vw_swim_active_flow_events` | Active ECFMP flow events |
+| `vw_swim_active_flow_measures` | Active ECFMP flow measures |
+| `vw_swim_recent_entries` | TMI entries from last 24 hours |
+| `vw_swim_cdm_current_readiness` | Current (non-superseded) pilot readiness |
+| `vw_swim_cdm_pending_messages` | Pending CDM delivery messages |
+| `vw_swim_cdm_at_risk_flights` | At-risk CDM compliance flights |
+
+### Key Stored Procedures
+
+| Procedure | Purpose |
+|-----------|---------|
+| `sp_Swim_BulkUpsert` | MERGE flight data with row-hash skip (skips unchanged rows via `row_hash BINARY(20)` comparison) and change feed emission |
+
+### v19 Migration
+
+| Migration | Database | Purpose |
+|-----------|----------|---------|
+| `database/migrations/swim/026_swim_data_isolation.sql` | SWIM_API | +34 new columns on swim_flights, +row_hash column, DROP 14 unused indexes, CREATE 25 mirror tables, CREATE 14 views, ALTER sp_Swim_BulkUpsert (row-hash skip + change feed + 60 new columns) |
+
+---
+
 ## PostgreSQL (VATSIM_GIS)
 
 Dedicated PostGIS-enabled database for spatial route analysis and boundary queries.
@@ -928,14 +1042,14 @@ Dedicated PostGIS-enabled database for spatial route analysis and boundary queri
 
 ### Navigation Data Tables
 
-| Table | Purpose |
-|-------|---------|
-| `nav_fixes` | Navigation fixes/waypoints with coordinates |
-| `airways` | Airway definitions (J, Q, V, T routes) |
-| `airway_segments` | Airway segment waypoints with sequence |
-| `airports` | Airport data with ICAO/IATA codes |
-| `area_centers` | ARTCC/TRACON center reference points |
-| `playbook_routes` | CDR/Playbook route definitions |
+| Table | Purpose | Records |
+|-------|---------|---------|
+| `nav_fixes` | Navigation fixes/waypoints with coordinates | 535,023 |
+| `airways` | Airway definitions (J, Q, V, T routes) | -- |
+| `airway_segments` | Airway segment waypoints with sequence | -- |
+| `airports` | Airport data with ICAO/IATA codes | 37,527 |
+| `area_centers` | ARTCC/TRACON center reference points | -- |
+| `playbook_routes` | CDR/Playbook route definitions | -- |
 
 #### nav_fixes
 
@@ -959,11 +1073,11 @@ Dedicated PostGIS-enabled database for spatial route analysis and boundary queri
 
 ### Boundary Tables (PostGIS Geometry)
 
-| Table | Purpose |
-|-------|---------|
-| `artcc_boundaries` | ARTCC/FIR geographic boundaries |
-| `sector_boundaries` | Sector boundaries (LOW, HIGH, SUPERHIGH) |
-| `tracon_boundaries` | TRACON approach control boundaries |
+| Table | Purpose | Records |
+|-------|---------|---------|
+| `artcc_boundaries` | ARTCC/FIR geographic boundaries | 1,004 |
+| `sector_boundaries` | Sector boundaries (LOW, HIGH, SUPERHIGH) | -- |
+| `tracon_boundaries` | TRACON approach control boundaries | 1,023 |
 
 #### artcc_boundaries
 
@@ -1139,6 +1253,13 @@ Apply in numerical order within each category.
 | `database/migrations/playbook/002_add_source_enum.sql` | perti_site (MySQL) | Add ECFMP/CANOC to source enum |
 | `database/migrations/playbook/003_add_org_code.sql` | perti_site (MySQL) | Add org_code column for multi-org |
 | `database/migrations/playbook/004_add_route_remarks.sql` | perti_site (MySQL) | Add remarks column to playbook_routes |
+
+### v19 Migrations
+
+| Migration | Database | Purpose |
+|-----------|----------|---------|
+| `database/migrations/swim/025_swim_refdata_tables.sql` | SWIM_API | Reference data mirror tables (CDRs, airports) |
+| `database/migrations/swim/026_swim_data_isolation.sql` | SWIM_API | SWIM data isolation: +34 cols on swim_flights, row_hash, 14 index drops, 25 mirror tables, 14 views, SP update |
 
 ### Earlier Migration Directories
 

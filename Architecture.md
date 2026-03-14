@@ -1,6 +1,6 @@
 # Architecture
 
-> **Version:** v18 | **Last Updated:** February 10, 2026
+> **Version:** v19 | **Last Updated:** March 14, 2026
 
 PERTI is a multi-tier web application that processes real-time VATSIM flight data and provides traffic flow management tools. The system uses 7 databases across 3 database engines (MySQL, Azure SQL, PostgreSQL/PostGIS) and runs on Azure App Service with PHP 8.2.
 
@@ -71,6 +71,8 @@ Daemons that fetch and ingest external data:
 | `atis_daemon.py` | Python | 15s | ATIS text with runway/weather parsing |
 | `parse_queue_daemon.php` | PHP | 5s | Route expansion queue processing |
 | `import_weather_alerts.php` | PHP | 5min | SIGMET/AIRMET updates |
+| `swim_tmi_sync_daemon.php` | PHP | 5min | TMI/CDM/flow data sync to SWIM_API |
+| `refdata_sync_daemon.php` | PHP | Daily | Reference data sync (airports, CDRs, taxi times) |
 
 ### Database Architecture (7 Databases, 3 Engines)
 
@@ -274,7 +276,7 @@ PERTI includes a full client-side internationalization system for user-facing st
 |------|--------|---------|
 | `assets/js/lib/i18n.js` | `PERTII18n` | Core translation module with `t()`, `tp()`, `formatNumber()`, `formatDate()` |
 | `assets/locales/index.js` | Locale Loader | Auto-detects locale on page load, initializes translations |
-| `assets/locales/en-US.json` | Translation Dictionary | 450+ keys in nested JSON, auto-flattened to dot notation |
+| `assets/locales/en-US.json` | Translation Dictionary | 7,276 translation keys in nested JSON, auto-flattened to dot notation |
 | `assets/js/lib/dialog.js` | `PERTIDialog` | SweetAlert2 wrapper with automatic i18n key resolution |
 
 ### Translation API
@@ -303,11 +305,11 @@ PERTIDialog.toast('common.copied', 'success');
 
 ### Coverage
 
-The i18n system is integrated across 28 PHP pages and 13+ JavaScript modules:
+The i18n system is integrated across 30 PHP pages and 45 JavaScript modules (69% of all JS modules):
 
-- **JS modules fully using i18n**: `demand.js`, `jatoc.js`, `splits.js`, `reroute.js`, `schedule.js`, `review.js`, `sua.js`, `weather_impact.js`, `weather_hazards.js`, `tmi-publish.js`, `dialog.js`, `phase-colors.js`, `filter-colors.js`
-- **JS modules mostly using i18n** (minor gaps): `gdt.js`, `nod.js`, `route-maplibre.js`, `tmi_compliance.js`, `weather_radar.js`
-- **PHP pages**: `index.php`, `plan.php`, `sheet.php`, `route.php`, `review.php`, `schedule.php`, `demand.php`, `splits.php`, `gdt.php`, `nod.php`, `jatoc.php`, `sua.php`, `swim.php`, `tmi-publish.php`, `nav.php`, `footer.php` (28 files total)
+- **JS modules fully using i18n (45 modules)**: `gdt.js` (1,800+ keys), `demand.js` (450+ keys), `splits.js`, `jatoc.js`, `schedule.js`, `review.js`, `sua.js`, `weather_impact.js`, `weather_hazards.js`, `tmi-publish.js`, `dialog.js`, `phase-colors.js`, `filter-colors.js`, `playbook.js`, `fir-scope.js`, `fir-integration.js`, `route-maplibre.js`, `nod.js`, `tmi_compliance.js`, `gdp.js`, `cdm.js`, `plan.js`, `sheet.js`, `reroute.js`, `public-routes.js`, and 20+ more
+- **JS modules with no i18n (20 modules)**: Data-only modules (`awys.js`, `cycle.js`, `procs.js`, `facility-hierarchy.js`, etc.) - no user-facing strings
+- **PHP pages**: All 30 pages auto-include i18n via `load/header.php`
 
 **Supported locales**: `en-US` (full), `fr-CA` (near-complete French Canadian), `en-CA` (overlay), `en-EU` (overlay)
 
@@ -425,6 +427,21 @@ This skips the initialization of `$conn_adl`, `$conn_swim`, `$conn_tmi`, `$conn_
 
 The `$conn_*` globals remain `null` when skipped, so any code checking them sees falsy values. Endpoints that use Azure SQL connections (`$conn_adl`, `$conn_tmi`, `$conn_swim`, `$conn_ref`, `$conn_gis`) must NOT use this flag.
 
+### PERTI_SWIM_ONLY Connection Optimization
+
+_Added in v19._
+
+SWIM API endpoints define `PERTI_SWIM_ONLY` before including `connect.php` to skip all non-SWIM database connections:
+
+```php
+define('PERTI_SWIM_ONLY', true);
+require_once __DIR__ . '/../../../load/connect.php';
+```
+
+This skips `$conn_pdo`, `$conn_sqli` (MySQL), `$conn_adl`, `$conn_tmi`, `$conn_ref`, and `$conn_gis` — only `$conn_swim` is eagerly connected. Saves approximately **500-1000ms per SWIM API request**.
+
+Applied automatically to all SWIM endpoints via `api/swim/v1/auth.php`, which defines `PERTI_SWIM_ONLY` before loading `connect.php`. Endpoints that need TMI or ADL connections for write operations (e.g., `cdm/readiness.php` POST) use the lazy-loading getters `get_conn_tmi()` / `get_conn_adl()` on demand.
+
 ### Frontend API Parallelization
 
 Page-load API calls are batched using `Promise.all()` to eliminate sequential request waterfalls:
@@ -436,6 +453,76 @@ Page-load API calls are batched using `Promise.all()` to eliminate sequential re
 | Review page | 3 API calls | `review.js` |
 
 This reduces perceived load time significantly on pages that fetch data from many independent endpoints.
+
+---
+
+## SWIM Data Isolation
+
+_Added in v19._
+
+All SWIM API endpoints query exclusively from the `SWIM_API` database. Internal databases (`VATSIM_TMI`, `VATSIM_ADL`, `VATSIM_REF`, `perti_site`) are never accessed directly by API request handlers. Data flows into SWIM_API via sync daemons:
+
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│                    INTERNAL DATABASES                                 │
+│  ┌────────────┐  ┌────────────┐  ┌────────────┐  ┌────────────┐    │
+│  │ VATSIM_ADL │  │ VATSIM_TMI │  │ VATSIM_REF │  │   MySQL    │    │
+│  └─────┬──────┘  └─────┬──────┘  └─────┬──────┘  └─────┬──────┘    │
+│        │               │               │               │            │
+│  ┌─────▼──────────────▼───────────────▼───────────────▼──────┐     │
+│  │              SYNC DAEMONS (app-level watermark sync)        │     │
+│  │  swim_sync_daemon (2min) │ swim_tmi_sync_daemon (5min)     │     │
+│  │  refdata_sync_daemon (daily 06:00Z)                         │     │
+│  └─────────────────────────┬──────────────────────────────────┘     │
+│                             │                                        │
+│                             ▼                                        │
+│             ┌──────────────────────────────────┐                    │
+│             │   SWIM_API (Azure SQL Basic)      │                    │
+│             │ swim_flights (219+ cols)          │                    │
+│             │ swim_tmi_* (10 mirror tables)     │                    │
+│             │ swim_cdm_* (4 mirror tables)      │                    │
+│             │ swim_airports, swim_airport_*     │                    │
+│             │ swim_change_feed (event log)      │                    │
+│             └──────────────┬───────────────────┘                    │
+│                             │                                        │
+└─────────────────────────────┼────────────────────────────────────────┘
+                              │
+                              ▼
+              ┌──────────────────────────────┐
+              │      SWIM API ENDPOINTS       │
+              │  flights, positions, flight   │
+              │  tmi/*, cdm/*, reference/*    │
+              │  playbook/*, routes/*, keys/* │
+              │  WebSocket (port 8090)        │
+              └──────────────────────────────┘
+```
+
+### Sync Daemons
+
+| Daemon | Script | Interval | Source | Targets |
+|--------|--------|----------|--------|---------|
+| Flight Sync | `swim_sync_daemon.php` | 2 min | VATSIM_ADL | `swim_flights` (row-hash skip for DTU optimization) |
+| TMI Sync | `swim_tmi_sync_daemon.php` | 5 min | VATSIM_TMI + VATSIM_ADL | `swim_ntml`, `swim_tmi_programs`, `swim_tmi_entries`, `swim_tmi_advisories`, `swim_tmi_reroutes`, `swim_tmi_flow_*`, `swim_cdm_*`, `swim_tmi_flight_control` |
+| Reference Sync | `refdata_sync_daemon.php` | Daily 06:00Z | VATSIM_ADL + MySQL | `swim_airports`, `swim_airport_taxi_reference`, `swim_playbook_route_throughput`, `swim_coded_departure_routes` |
+
+### Mirror Tables in SWIM_API
+
+| Category | Tables | Source DB |
+|----------|--------|-----------|
+| TMI Programs | `swim_ntml`, `swim_tmi_programs`, `swim_tmi_entries`, `swim_tmi_advisories` | VATSIM_TMI + VATSIM_ADL |
+| TMI Reroutes | `swim_tmi_reroutes`, `swim_tmi_reroute_routes`, `swim_tmi_reroute_flights`, `swim_tmi_reroute_compliance_log` | VATSIM_TMI |
+| TMI Flow | `swim_tmi_flow_providers`, `swim_tmi_flow_events`, `swim_tmi_flow_event_participants`, `swim_tmi_flow_measures` | VATSIM_TMI |
+| CDM | `swim_cdm_messages`, `swim_cdm_pilot_readiness`, `swim_cdm_compliance_live`, `swim_cdm_airport_status` | VATSIM_TMI |
+| Reference | `swim_airports`, `swim_airport_taxi_reference`, `swim_airport_taxi_reference_detail`, `swim_playbook_route_throughput` | VATSIM_ADL + MySQL |
+| Infrastructure | `swim_change_feed`, `swim_sync_watermarks`, `swim_sync_state` | Internal |
+
+### Change Feed
+
+The `swim_change_feed` table provides a monotonic event log for multi-consumer replay. Consumers track their position via `swim_sync_watermarks`. This enables WebSocket fan-out and future external delta streaming without direct database polling.
+
+### Write Operations
+
+CDM write operations (readiness updates, message queuing) still write directly to `VATSIM_TMI` via lazy-loaded connections. The reverse sync daemon (`swim_adl_reverse_sync_daemon.php`) propagates changes back to `VATSIM_ADL`.
 
 ---
 
@@ -452,6 +539,36 @@ This reduces perceived load time significantly on pages that fetch data from man
 | **Total** | | **~$3,500/mo** |
 
 The largest cost driver is the VATSIM_ADL Hyperscale Serverless database, which scales between 3 and 16 vCores based on demand. The PostgreSQL GIS database was added to offload spatial queries (boundary intersection, route geometry) from Azure SQL.
+
+---
+
+## Hibernation Mode
+
+> **Status:** ACTIVE since March 13, 2026 (SWIM exempt)
+
+During hibernation, the system operates in reduced capacity. SWIM pages and API endpoints remain operational during hibernation. All SWIM sync daemons continue running.
+
+| Component | Normal | Hibernated |
+|-----------|--------|------------|
+| ADL Ingest Daemon | Active (15s cycle) | Active (core only) |
+| Route Parsing | Active | Suspended |
+| Boundary Detection | Active | Suspended |
+| Crossing Calculation | Active | Suspended |
+| Waypoint ETA | Active | Suspended |
+| SWIM Sync | Active (2min) | Active (SWIM exempt) |
+| TMI Sync | Active (5min) | Active (SWIM exempt) |
+| Web Pages | Full access | Redirect to /hibernation |
+| SWIM Pages | Full access | Active (SWIM exempt) |
+| SWIM API | Active | Active (SWIM exempt) |
+| Azure SQL (ADL) | Hyperscale 3-16 vCores | Min 1, Max 4 |
+| MySQL | D2ds_v4 | B1ms (downscaled) |
+| PostgreSQL/PostGIS | B2s | B1ms (downscaled) |
+
+**Monthly cost during hibernation:** ~$50-80 (vs ~$3,500 normal)
+
+**Backfill status:** Phase 3 of 6 in progress (crossing calculations for 705K flights)
+
+See `docs/HIBERNATION_RUNBOOK.md` for entry/exit procedures.
 
 ---
 

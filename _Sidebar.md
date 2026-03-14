@@ -5,6 +5,12 @@
 
 ---
 
+**Comprehensive Guides**
+- [Deployment Guide](../blob/main/docs/DEPLOYMENT_GUIDE.md)
+- [Computational Reference](../blob/main/docs/COMPUTATIONAL_REFERENCE.md)
+
+---
+
 **Getting Started**
 - [[Getting Started]]
 - [[Configuration]]
@@ -29,7 +35,12 @@
 
 ---
 
-**API**
+**SWIM API** (Public/External)
+- [[SWIM API]]
+- [[SWIM Routes API]]
+- [[SWIM Playbook API]]
+
+**PERTI API** (Internal)
 - [[API Reference]]
 - [[ADL API]]
 - [[TMI API]]
@@ -70,6 +81,12 @@
 - [[Contributing]]
 - [[Code Style]]
 - [[Testing]]
+
+---
+
+**Analysis**
+- [[Analysis]] (index)
+- [ETA Accuracy (Jan-Mar 2026)](../blob/main/docs/ETA_ACCURACY_ANALYSIS_JAN_MAR_2026.md)
 
 ---
 
