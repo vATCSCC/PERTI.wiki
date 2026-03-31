@@ -353,7 +353,6 @@ Comprehensive operational pause system for off-event periods:
 
 - `HIBERNATION_MODE` config flag (config.php + Azure App Setting)
 - Centralized page redirect (12 pages → `/hibernation` info page)
-- SWIM API returns HTTP 503 JSON for all `/api/swim/` endpoints during hibernation
 - Conditional daemon startup in `startup.sh` (4 core vs 15 total daemons)
 - Adaptive resource metering for background backfill tasks (#130)
 - Status page hibernation effects display
